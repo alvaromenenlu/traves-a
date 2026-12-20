@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Travesía">
+<meta name="theme-color" content="#0f1a22">
+<title>Travesía</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{--bg:#0f1a22;--panel:#14232e;--card:#0f1c26;--ink:#eef3f6;--mute:#9db0bd;--line:#2a3f50;--acc:#4fb3ff;--warn:#ffb347}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0}
+.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:10px;align-items:center;pointer-events:none;
+ padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) 14px max(12px,env(safe-area-inset-left,0px));
+ background:linear-gradient(var(--bg) 55%,transparent)}
+.top>*{pointer-events:auto}
+h1{font-size:18px;margin:0;white-space:nowrap;letter-spacing:-.01em}
+select{font:inherit;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;flex:1;max-width:320px}
+#lvlchip{flex:none;min-width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:700;font-size:15px;padding:0 10px}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;
+ padding:4px max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(14px,env(safe-area-inset-left,0px));
+ max-height:60vh;overflow:auto;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+.grip{display:block;width:100%;background:none;border:0;padding:6px 0 8px;color:var(--mute);font:inherit;font-size:13px}
+.grip::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
+.sheet.min .body{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:14px;padding:0 4px}
+.tabs button[aria-selected=true]{background:var(--acc);color:#04121d;border-color:var(--acc);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.row>label,.lab{color:var(--mute);font-size:13px;width:84px;flex:none}
+.row select{max-width:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:1}
+.seg button{flex:1;min-height:40px;background:transparent;border:0;border-right:1px solid var(--line);color:var(--ink);font:inherit;font-size:13.5px;padding:0 4px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#24425a;font-weight:600}
+input[type=range]{flex:1;accent-color:var(--acc);min-height:32px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--ink);margin:6px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:16px;border-radius:4px;display:inline-block}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.note b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:0;background:var(--acc);color:#04121d;font-weight:600;padding:0 18px;font-size:16px;cursor:pointer}
+a{color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.stats div{background:var(--card);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font-size:19px}
+.stats small{color:var(--mute);font-size:12px}
+h2{font-size:15px;margin:16px 0 6px}
+h3{font-size:14px;margin:12px 0 4px}
+#prof{width:100%;height:160px;display:block;touch-action:none;background:var(--card);border-radius:10px}
+#profinfo{font-size:13px;color:var(--mute);min-height:20px;margin-top:4px}
+.bars>div{display:grid;grid-template-columns:60px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.bars .t{background:var(--card);border-radius:4px;height:14px;overflow:hidden}
+.bars .b{display:block;height:100%}
+.crit{list-style:none;padding:0;margin:6px 0}
+.crit li{border-left:5px solid;padding:8px 10px;margin:6px 0;background:var(--card);border-radius:0 8px 8px 0;font-size:14px;cursor:pointer}
+.crit small{color:var(--mute)}
+.crit .hit{color:#ff8a7a;font-weight:600}
+.box{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
+.box.none{border:2px solid var(--warn)}
+.box.none b{color:var(--warn)}
+.lv{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:8px;font-weight:800;color:#111;padding:0 6px}
+.dr{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.prob{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.prob small{color:var(--mute);display:block}
+details{margin-top:8px;font-size:13.5px;color:var(--ink)}
+summary{color:var(--acc);cursor:pointer;min-height:32px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);background:#4a2420;color:#ffe2dc;padding:9px 14px;border-radius:10px;z-index:9;font-size:14px;max-width:90vw}
+.maplibregl-popup-content{background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.maplibregl-popup-tip{display:none}
+.maplibregl-popup-close-button{color:var(--mute);font-size:20px;padding:0 6px}
+.maplibregl-ctrl-top-right{top:calc(env(safe-area-inset-top,0px) + 58px)}
+.pin{width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid #0b5fa5;box-shadow:0 0 0 2px #fff}
+.wpt{width:12px;height:12px;border-radius:50%;background:#ffd54a;border:2px solid #2b2b2b}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header class="top">
+ <h1>Travesía</h1>
+ <select id="zone" aria-label="Zona"></select>
+ <button id="lvlchip" title="Peligro de aludes">–</button>
+</header>
+
+<section class="sheet" id="sheet">
+ <button class="grip" id="grip" aria-expanded="true">Mapa, aludes y rutas</button>
+ <div class="body">
+  <div class="tabs" role="tablist">
+   <button id="t-capas" role="tab" aria-selected="true">Mapa</button>
+   <button id="t-bpa" role="tab" aria-selected="false">Aludes</button>
+   <button id="t-gpx" role="tab" aria-selected="false">Analizar GPX</button>
+  </div>
+
+  <div id="p-capas">
+   <div class="row"><label for="base">Mapa base</label><select id="base"></select></div>
+   <div class="row"><span class="lab">Capa</span>
+    <div class="seg" id="mode"><button data-m="s" class="on">Pendiente</button><button data-m="a">Orientación</button><button data-m="c">Crítico BPA</button><button data-m="n">Nada</button></div></div>
+   <div class="row"><label for="op">Opacidad</label><input type="range" id="op" min="0.2" max="1" step="0.05" value="0.7"></div>
+   <div class="row"><span class="lab">Vista</span>
+    <div class="seg" id="view"><button data-v="2" class="on">2D</button><button data-v="3">3D</button></div></div>
+   <div class="row"><label for="ex">Relieve 3D</label><input type="range" id="ex" min="1" max="2" step="0.1" value="1.3"></div>
+   <div class="legend" id="legend"></div>
+   <p class="note">Toca cualquier punto del mapa para ver altitud, pendiente y orientación.
+   La pendiente sale de un modelo de elevación de unos <b>30 m de resolución</b>: suaviza cornisas, canales estrechas y resaltes cortos y <b>puede marcar menos pendiente de la real</b>. Es orientativo. La capa aparece a partir de zoom 9.</p>
+  </div>
+
+  <div id="p-bpa" hidden>
+   <div class="row"><span class="lab">Boletín de</span>
+    <div class="seg" id="day"><button data-d="0" class="on">Hoy</button><button data-d="1">Mañana</button></div></div>
+   <div id="bpaout"></div>
+  </div>
+
+  <div id="p-gpx" hidden>
+   <input type="file" id="gpxfile" hidden>
+   <label for="gpxfile" class="btn">Cargar archivo GPX</label>
+   <p class="note">Descarga el track desde Wikiloc u otra web y ábrelo aquí. El archivo se analiza en tu móvil; no se envía a ningún sitio.</p>
+   <div id="gpxout"></div>
+  </div>
+ </div>
+</section>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const DEG = 180 / Math.PI;
+const TERR = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const EAWS = 'https://static.avalanche.report/eaws_bulletins/';
+const wmts = (base, layer, fmt, tms = 'GoogleMapsCompatible', style = 'default') =>
+  `${base}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=${tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
+
+const BASES = {
+  ign:  {name: 'IGN España (topográfico)', tiles: [wmts('https://www.ign.es/wmts/mapa-raster', 'MTN', 'image/jpeg')], max: 17, attr: '© IGN España'},
+  pnoa: {name: 'Ortofoto PNOA (IGN)', tiles: [wmts('https://www.ign.es/wmts/pnoa-ma', 'OI.OrthoimageCoverage', 'image/jpeg')], max: 19, attr: '© IGN España · PNOA'},
+  fr:   {name: 'IGN Francia (Plan IGN)', tiles: [wmts('https://data.geopf.fr/wmts', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png', 'PM', 'normal')], max: 18, attr: '© IGN France'},
+  topo: {name: 'OpenTopoMap', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png'], max: 17, attr: '© OpenTopoMap (CC-BY-SA) · © OpenStreetMap'},
+  osm:  {name: 'OpenStreetMap', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, attr: '© OpenStreetMap'}
+};
+
+// ---------- boletines ----------
+const AEMET = 'https://www.aemet.es/es/eltiempo/prediccion/montana/boletin_peligro_aludes';
+const ICGC = 'https://bpa.icgc.cat';
+const LAUEGI = 'https://lauegi.report';
+const MF = 'https://meteofrance.com/meteo-montagne';
+const BPA = {
+  none: {t: 'none'},
+  picos: {t: 'pdf', name: 'AEMET · Picos de Europa', web: AEMET},
+  labra: {t: 'pdf', name: 'AEMET · Sierras del Cordel y Peña Labra', web: AEMET},
+  'ES-NA': {t: 'eaws', file: 'ES', ids: ['ES-NA'], name: 'AEMET · Pirineo navarro', web: AEMET},
+  'ES-JA': {t: 'eaws', file: 'ES', ids: ['ES-JA'], name: 'AEMET · Pirineo aragonés (Jacetania)', web: AEMET},
+  'ES-GA': {t: 'eaws', file: 'ES', ids: ['ES-GA'], name: 'AEMET · Pirineo aragonés (Gállego)', web: AEMET},
+  'ES-SO': {t: 'eaws', file: 'ES', ids: ['ES-SO'], name: 'AEMET · Pirineo aragonés (Sobrarbe)', web: AEMET},
+  'ES-RI': {t: 'eaws', file: 'ES', ids: ['ES-RI'], name: 'AEMET · Pirineo aragonés (Ribagorza)', web: AEMET},
+  'ES-CT-RF': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-RF'], name: 'ICGC · Ribagorçana-Vallfosca', web: ICGC},
+  'ES-CT-PA': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-PA'], name: 'ICGC · Pallaresa', web: ICGC},
+  'ES-CT-VN': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-VN'], name: 'ICGC · Vessant nord del Pallars', web: ICGC},
+  'ES-CT-PP': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-PP'], name: 'ICGC · Perafita-Puigpedrós', web: ICGC},
+  'ES-CT-TF': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-TF'], name: 'ICGC · Ter-Freser', web: ICGC},
+  'ES-CT-PR': {t: 'eaws', file: 'ES-CT', ids: ['ES-CT-PR'], name: 'ICGC · Prepirineu', web: ICGC},
+  'ES-CT-L': {t: 'eaws', file: 'ES-CT-L', ids: ['ES-CT-L'], name: 'Lauegi · Val d\'Aran', web: LAUEGI},
+  'FR-64': {t: 'eaws', file: 'FR', ids: ['FR-64'], name: 'Météo-France · Pays Basque', web: MF},
+  'FR-65': {t: 'eaws', file: 'FR', ids: ['FR-65'], name: 'Météo-France · Aspe-Ossau', web: MF},
+  'FR-66': {t: 'eaws', file: 'FR', ids: ['FR-66'], name: 'Météo-France · Haute-Bigorre', web: MF},
+  'FR-67': {t: 'eaws', file: 'FR', ids: ['FR-67'], name: 'Météo-France · Aure-Louron', web: MF},
+  'FR-73': {t: 'eaws', file: 'FR', ids: ['FR-73'], name: 'Météo-France · Capcir-Puymorens', web: MF},
+  'FR-74': {t: 'eaws', file: 'FR', ids: ['FR-74'], name: 'Météo-France · Cerdagne-Canigou', web: MF}
+};
+
+// Centros aproximados de cada zona (solo para mover el mapa) y boletín que le corresponde
+const Z = (n, lng, lat, z, b) => ({n, c: [lng, lat], z, b});
+const ZONES = [
+  ['Cerca de Bilbao y Burgos', [
+    Z('Castro Valnera · Montes del Pas', -3.683, 43.147, 13, ['none']),
+    Z('Alto Campoo · Tres Mares', -4.375, 43.035, 13, ['labra']),
+    Z('Fuentes Carrionas · Curavacas', -4.67, 42.98, 12.5, ['none']),
+    Z('Sierra de la Demanda · San Millán', -3.19, 42.24, 13, ['none']),
+    Z('Neila (Burgos)', -3.05, 42.05, 13, ['none'])]],
+  ['Cordillera Cantábrica', [
+    Z('Picos de Europa · Macizo Central', -4.83, 43.19, 12.5, ['picos']),
+    Z('San Isidro', -5.37, 43.06, 13, ['none'])]],
+  ['Pirineo navarro y aragonés', [
+    Z('Larra · Belagua', -0.79, 42.95, 12.5, ['ES-NA']),
+    Z('Canal Roya · Candanchú', -0.53, 42.79, 13, ['ES-JA']),
+    Z('Portalet · Formigal', -0.40, 42.80, 13, ['ES-GA']),
+    Z('Ordesa · Bujaruelo', -0.08, 42.66, 12.5, ['ES-SO']),
+    Z('Benasque', 0.52, 42.62, 12, ['ES-RI'])]],
+  ['Pirineo catalán', [
+    Z('Val d\'Aran · Beret', 0.95, 42.73, 12.5, ['ES-CT-L']),
+    Z('Vall de Boí', 0.80, 42.53, 12.5, ['ES-CT-RF']),
+    Z('Vall Fosca', 0.98, 42.47, 12.5, ['ES-CT-RF']),
+    Z('Espot · Sant Maurici', 1.03, 42.58, 12.5, ['ES-CT-PA']),
+    Z('Pica d\'Estats · Vall Ferrera', 1.40, 42.64, 12.5, ['ES-CT-PA']),
+    Z('Bonaigua · Alt Àneu', 1.03, 42.66, 12.5, ['ES-CT-VN']),
+    Z('Cerdanya · Puigpedrós', 1.80, 42.47, 12.5, ['ES-CT-PP']),
+    Z('Cadí · Port del Comte', 1.62, 42.28, 12, ['ES-CT-PR']),
+    Z('Vall de Núria · Ulldeter', 2.20, 42.41, 12.5, ['ES-CT-TF'])]],
+  ['Parque Nacional de los Pirineos (Francia)', [
+    Z('Vallée d\'Aspe · Lescun', -0.63, 42.87, 12.5, ['FR-65']),
+    Z('Vallée d\'Ossau · Pic du Midi d\'Ossau', -0.43, 42.84, 12.5, ['FR-65']),
+    Z('Val d\'Azun · Arrémoulit', -0.27, 42.88, 12.5, ['FR-66']),
+    Z('Cauterets · Vignemale', -0.15, 42.80, 12.5, ['FR-66']),
+    Z('Gavarnie · Cirque', -0.01, 42.70, 12.5, ['FR-66']),
+    Z('Barèges · Néouvielle', 0.10, 42.85, 12.5, ['FR-66']),
+    Z('Vallée d\'Aure (borde del Parque)', 0.30, 42.78, 12.5, ['FR-67'])]],
+  ['Pirineo francés oriental', [
+    Z('Puigmal', 2.117, 42.383, 13, ['FR-74', 'ES-CT-TF']),
+    Z('Cambre d\'Aze', 2.07, 42.47, 13, ['FR-74']),
+    Z('Carlit', 1.93, 42.57, 12.5, ['FR-73']),
+    Z('Canigó', 2.456, 42.519, 13, ['FR-74'])]]
+];
+const ALLZ = ZONES.flatMap(g => g[1]);
+
+const LV = {low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5};
+const LVC = {1: '#ccff66', 2: '#ffff00', 3: '#ff9900', 4: '#ff0000', 5: '#9d0f0f'};
+const LVN = {1: 'Débil', 2: 'Limitado', 3: 'Notable', 4: 'Fuerte', 5: 'Muy fuerte'};
+const PROB = {new_snow: 'Nieve reciente', wind_slab: 'Placas de viento', persistent_weak_layers: 'Capas débiles persistentes',
+  wet_snow: 'Nieve húmeda', gliding_snow: 'Deslizamiento basal', cornices: 'Cornisas',
+  no_distinct_avalanche_problem: 'Sin problema definido', favourable_situation: 'Situación favorable'};
+const ASP = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const PER = {all_day: '', earlier: ' (primera parte del día)', later: ' (segunda parte del día)'};
+
+// ---------- clases de pendiente y orientación ----------
+const SC = [
+  {min: 45, c: [142, 42, 138], l: '≥45°'},
+  {min: 40, c: [224, 65, 43], l: '40–45°'},
+  {min: 35, c: [243, 156, 52], l: '35–40°'},
+  {min: 30, c: [244, 208, 63], l: '30–35°'},
+  {min: 25, c: [183, 217, 106], l: '25–30°'}
+];
+const cls = s => SC.find(k => s >= k.min) || null;
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const AC = [[47,111,214],[49,166,201],[63,176,122],[184,196,58],[240,181,42],[238,125,43],[217,74,106],[122,92,199]];
+const aspectDeg = (east, north) => (Math.atan2(east, north) * DEG + 360) % 360;
+const sector = a => Math.round(a / 45) % 8;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+// Problemas del boletín cargado: [{type, sectors:Set, lo, hi}]
+let CRIT = [], critV = 0;
+const critMatch = (sec, ele) => CRIT.filter(p => p.sectors.has(sec) && ele >= p.lo && ele <= p.hi);
+
+// ---------- elevación (teselas Terrarium) ----------
+const cache = new Map();
+const mk = n => typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(n, n) : Object.assign(document.createElement('canvas'), {width: n, height: n});
+
+async function loadTile(z, x, y) {
+  try {
+    const r = await fetch(TERR.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+    if (!r.ok) return null;
+    const bmp = await createImageBitmap(await r.blob(), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
+    const c = mk(256), g = c.getContext('2d', {willReadFrequently: true});
+    g.drawImage(bmp, 0, 0);
+    const a = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) { const j = i * 4; e[i] = a[j] * 256 + a[j + 1] + a[j + 2] / 256 - 32768; }
+    return e;
+  } catch (err) { return null; }
+}
+function getTile(z, x, y) {
+  const k = z + '/' + x + '/' + y;
+  let p = cache.get(k);
+  if (p) { cache.delete(k); cache.set(k, p); return p; }
+  p = loadTile(z, x, y).then(d => { if (!d) cache.delete(k); return d; });
+  cache.set(k, p);
+  if (cache.size > 500) cache.delete(cache.keys().next().value);
+  return p;
+}
+const tile2lat = (yf, z) => { const n = Math.PI - 2 * Math.PI * yf / 2 ** z; return Math.atan(Math.sinh(n)) * DEG; };
+
+async function toPng(img) {
+  const c = mk(256); c.getContext('2d').putImageData(img, 0, 0);
+  const b = c.convertToBlob ? await c.convertToBlob({type: 'image/png'}) : await new Promise(r => c.toBlob(r, 'image/png'));
+  return b.arrayBuffer();
+}
+let blank = null;
+const emptyPng = () => blank || (blank = toPng(new ImageData(256, 256)));
+
+async function renderTile(d, z, ty, mode) {
+  const N = 256, img = new ImageData(N, N), px = img.data;
+  for (let r = 0; r < N; r++) {
+    const lat = tile2lat(ty + (r + 0.5) / N, z);
+    const res = 40075016.686 * Math.cos(lat / DEG) / (N * 2 ** z);
+    const rn = r > 0 ? r - 1 : r, rs = r < N - 1 ? r + 1 : r, dy = (rs - rn) * res;
+    for (let c = 0; c < N; c++) {
+      const cw = c > 0 ? c - 1 : c, ce = c < N - 1 ? c + 1 : c, dx = (ce - cw) * res;
+      const gx = (d[r * N + ce] - d[r * N + cw]) / dx;   // subida hacia el este
+      const gn = (d[rn * N + c] - d[rs * N + c]) / dy;   // subida hacia el norte
+      const s = Math.atan(Math.hypot(gx, gn)) * DEG;
+      let col = null;
+      if (mode === 's') { const k = cls(s); if (k) col = k.c; }
+      else if (mode === 'a') { if (s >= 25) col = AC[sector(aspectDeg(-gx, -gn))]; }
+      else if (s >= 30 && critMatch(sector(aspectDeg(-gx, -gn)), d[r * N + c]).length) col = s >= 35 ? [196, 0, 43] : [255, 106, 61];
+      if (col) { const i = (r * N + c) * 4; px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = 205; }
+    }
+  }
+  return toPng(img);
+}
+
+maplibregl.addProtocol('slope', async (params) => {
+  const m = params.url.match(/^slope:\/\/(\w)\/(\d+)\/(\d+)\/(\d+)/);
+  if (!m || (m[1] === 'c' && !CRIT.length)) return {data: await emptyPng()};
+  const z = +m[2], x = +m[3], y = +m[4];
+  const d = await getTile(z, x, y);
+  return {data: d ? await renderTile(d, z, y, m[1]) : await emptyPng()};
+});
+
+async function elevAt(lng, lat, z = 13) {
+  const n = 2 ** z, wx = (lng + 180) / 360 * n * 256, s = Math.sin(lat / DEG);
+  const wy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256;
+  const tx = Math.floor(wx / 256), ty = Math.floor(wy / 256);
+  const d = await getTile(z, tx, ty);
+  if (!d) return null;
+  const fx = Math.min(255, Math.max(0, wx - tx * 256 - 0.5)), fy = Math.min(255, Math.max(0, wy - ty * 256 - 0.5));
+  const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(x0 + 1, 255), y1 = Math.min(y0 + 1, 255), ax = fx - x0, ay = fy - y0;
+  return d[y0 * 256 + x0] * (1 - ax) * (1 - ay) + d[y0 * 256 + x1] * ax * (1 - ay) + d[y1 * 256 + x0] * (1 - ax) * ay + d[y1 * 256 + x1] * ax * ay;
+}
+async function terrainAt(lng, lat, dist = 20) {
+  const dLat = dist / 111320, dLng = dist / (111320 * Math.cos(lat / DEG));
+  const v = await Promise.all([elevAt(lng, lat), elevAt(lng + dLng, lat), elevAt(lng - dLng, lat), elevAt(lng, lat + dLat), elevAt(lng, lat - dLat)]);
+  if (v.some(x => x == null)) return null;
+  const gx = (v[1] - v[2]) / (2 * dist), gn = (v[3] - v[4]) / (2 * dist);
+  return {ele: v[0], slope: Math.atan(Math.hypot(gx, gn)) * DEG, aspect: aspectDeg(-gx, -gn)};
+}
+// Pendiente máxima en un radio de ~40 m (terreno que te rodea, incluido el de encima)
+async function nearMax(lng, lat) {
+  const r = 40, dLat = r / 111320, dLng = r / (111320 * Math.cos(lat / DEG));
+  const pts = [[0, 0]];
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; pts.push([Math.sin(a) * dLng, Math.cos(a) * dLat]); }
+  const t = await Promise.all(pts.map(p => terrainAt(lng + p[0], lat + p[1])));
+  let best = null;
+  for (const x of t) if (x && (!best || x.slope > best.slope)) best = x;
+  return best;
+}
+
+// ---------- lectura del boletín ----------
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fmtT = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('es-ES', {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}); };
+const bound = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+function elevText(el) {
+  if (!el) return 'todas las altitudes';
+  const lo = el.lowerBound, hi = el.upperBound, tl = v => v === 'treeline' ? 'el límite del bosque' : v + ' m';
+  if (lo != null && hi != null) return `entre ${tl(lo)} y ${tl(hi)}`;
+  if (lo != null) return `por encima de ${tl(lo)}`;
+  if (hi != null) return `por debajo de ${tl(hi)}`;
+  return 'todas las altitudes';
+}
+const fileCache = new Map();
+function fetchFile(file, date) {
+  const k = file + date;
+  if (!fileCache.has(k)) fileCache.set(k, fetch(`${EAWS}${date}/${date}-${file}.json`).then(r => {
+    if (r.status === 404) return {missing: true};
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).catch(e => { fileCache.delete(k); throw e; }));
+  return fileCache.get(k);
+}
+const match = (id, ids) => ids.some(x => id === x || id.startsWith(x + '-'));
+
+let zone = ALLZ[0], dayOff = 0, bpaState = null, loadSeq = 0;
+
+async function loadBpa() {
+  const seq = ++loadSeq, z = zone, date = isoLocal(new Date(Date.now() + dayOff * 864e5));
+  const out = $('#bpaout');
+  out.innerHTML = '<p class="note">Leyendo boletín…</p>';
+  const res = [];
+  for (const key of z.b) {
+    const def = BPA[key];
+    if (def.t !== 'eaws') { res.push({def}); continue; }
+    try {
+      const j = await fetchFile(def.file, date);
+      const bs = j.missing ? [] : (j.bulletins || []).filter(b => (b.regions || []).some(rg => match(rg.regionID || '', def.ids)));
+      res.push({def, bs, missing: !!j.missing});
+    } catch (e) { res.push({def, error: true}); }
+  }
+  if (seq !== loadSeq) return;
+  bpaState = {zone: z, date, res};
+  // problemas para la capa crítica
+  CRIT = [];
+  let maxLv = 0;
+  for (const r of res) for (const b of r.bs || []) {
+    for (const dr of b.dangerRatings || []) maxLv = Math.max(maxLv, LV[dr.mainValue] || 0);
+    for (const p of b.avalancheProblems || []) {
+      if (!PROB[p.problemType] || /no_distinct|favourable/.test(p.problemType)) continue;
+      const secs = new Set((p.aspects || []).map(a => ASP.indexOf(a)).filter(i => i >= 0));
+      if (!secs.size) continue;
+      const lo = bound(p.elevation && p.elevation.lowerBound), hi = bound(p.elevation && p.elevation.upperBound);
+      CRIT.push({type: p.problemType, sectors: secs, lo: lo ?? -1e9, hi: hi ?? 1e9});
+    }
+  }
+  critV++;
+  if (map.getSource('crit')) map.getSource('crit').setTiles([`slope://c/{z}/{x}/{y}?v=${critV}`]);
+  const chip = $('#lvlchip');
+  chip.textContent = maxLv ? String(maxLv) : (res.every(r => r.def.t === 'none') ? 'Sin' : '?');
+  chip.style.background = maxLv ? LVC[maxLv] : '';
+  chip.style.color = maxLv ? '#111' : '';
+  renderBpa();
+}
+
+function renderBpa() {
+  const {zone: z, date, res} = bpaState;
+  const dl = dayOff ? 'mañana' : 'hoy';
+  let h = `<h2>${esc(z.n)}</h2>`;
+  for (const r of res) {
+    const d = r.def;
+    if (d.t === 'none') {
+      h += `<div class="box none"><b>Esta zona NO tiene boletín oficial de peligro de aludes.</b>
+        <p class="note">Que no haya boletín no significa que no haya peligro. Tendrás que valorar tú la nieve y el terreno (observaciones, meteo de los últimos días, señales de alarma).</p></div>`;
+      continue;
+    }
+    if (d.t === 'pdf') {
+      h += `<div class="box none"><b>${esc(d.name)}: existe boletín, pero la app no lo puede leer automáticamente.</b>
+        <p class="note">Solo se publica en PDF. Ábrelo y comprueba que la fecha es la de ${dl}: <a href="${d.web}" target="_blank" rel="noopener">boletines de AEMET</a>.</p></div>`;
+      continue;
+    }
+    if (r.error) {
+      h += `<div class="box none"><b>${esc(d.name)}: no he podido leer el boletín.</b>
+        <p class="note">Puede ser falta de cobertura o un fallo del servidor. <a href="${d.web}" target="_blank" rel="noopener">Abrir boletín oficial</a>.</p></div>`;
+      continue;
+    }
+    if (!r.bs.length) {
+      h += `<div class="box none"><b>${esc(d.name)}: no hay boletín publicado para ${dl} (${date}).</b>
+        <p class="note">${dayOff ? 'Normalmente se publica por la tarde del día anterior. ' : ''}No asumas ningún nivel. <a href="${d.web}" target="_blank" rel="noopener">Abrir boletín oficial</a>.</p></div>`;
+      continue;
+    }
+    h += `<div class="box"><b>${esc(d.name)}</b>`;
+    for (const b of r.bs) {
+      const vt = b.validTime || {};
+      h += `<p class="note">Válido ${esc(fmtT(vt.startTime))} → ${esc(fmtT(vt.endTime))}${b.publicationTime ? ' · publicado ' + esc(fmtT(b.publicationTime)) : ''}</p>`;
+      for (const dr of b.dangerRatings || []) {
+        const lv = LV[dr.mainValue];
+        h += `<div class="dr"><span class="lv" style="background:${lv ? LVC[lv] : '#555'};color:${lv === 5 ? '#fff' : '#111'}">${lv || '–'}</span><span><b>${lv ? LVN[lv] : esc(dr.mainValue || 'sin dato')}</b> ${elevText(dr.elevation)}${PER[(dr.validTimePeriod || 'all_day')] || ''}</span></div>`;
+      }
+      for (const p of b.avalancheProblems || []) {
+        const secs = new Set((p.aspects || []).map(a => ASP.indexOf(a)));
+        h += `<div class="prob"><span><b>${esc(PROB[p.problemType] || p.problemType)}</b><small>${elevText(p.elevation)}${PER[(p.validTimePeriod || 'all_day')] || ''} · ${(p.aspects || []).map(a => DIRS[ASP.indexOf(a)] || a).join(', ') || 'orientación no indicada'}</small></span>${rose(secs)}</div>`;
+      }
+      const txt = [b.avalancheActivity && b.avalancheActivity.highlights, b.avalancheActivity && b.avalancheActivity.comment, b.snowpackStructure && b.snowpackStructure.comment].filter(Boolean);
+      if (txt.length) h += `<details><summary>Texto del boletín (idioma original)</summary>${txt.map(t => `<p>${esc(t)}</p>`).join('')}</details>`;
+    }
+    h += `<p class="note"><a href="${d.web}" target="_blank" rel="noopener">Abrir boletín oficial</a></p></div>`;
+  }
+  h += `<p class="note">Lectura automática a través del servicio europeo de boletines (EAWS). <b>Si algo no cuadra, manda el boletín oficial.</b> La capa «Crítico BPA» del mapa marca laderas ≥30° con las orientaciones y altitudes de los problemas de este boletín.</p>`;
+  $('#bpaout').innerHTML = h;
+}
+function rose(secs) {
+  let s = '<svg viewBox="-32 -32 64 64" width="64" height="64" aria-hidden="true">';
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i * 45 - 22.5 - 90) / DEG, a1 = (i * 45 + 22.5 - 90) / DEG, R = 28;
+    s += `<path d="M0,0L${(R * Math.cos(a0)).toFixed(1)},${(R * Math.sin(a0)).toFixed(1)}A${R},${R} 0 0 1 ${(R * Math.cos(a1)).toFixed(1)},${(R * Math.sin(a1)).toFixed(1)}Z" fill="${secs.has(i) ? '#ff6a3d' : '#22384a'}" stroke="#0f1c26" stroke-width="1.5"/>`;
+  }
+  return s + '<text x="0" y="-18" font-size="9" fill="#fff" text-anchor="middle">N</text></svg>';
+}
+
+// ---------- mapa ----------
+const zoneSel = $('#zone');
+let zi = 0;
+zoneSel.innerHTML = ZONES.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(z => `<option value="${zi++}">${esc(z.n)}</option>`).join('')}</optgroup>`).join('');
+const baseSel = $('#base');
+baseSel.innerHTML = Object.entries(BASES).map(([k, b]) => `<option value="${k}">${b.name}</option>`).join('');
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: {version: 8, sources: {}, layers: [{id: 'bg', type: 'background', paint: {'background-color': '#dfe5e8'}}]},
+  center: zone.c, zoom: zone.z, maxPitch: 80,
+  attributionControl: {compact: true}
+});
+map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
+map.addControl(new maplibregl.GeolocateControl({positionOptions: {enableHighAccuracy: true}}), 'top-right');
+
+let mode = 's', base = 'ign';
+const toast = (() => { let el = null, t = 0; return msg => {
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.hidden = false; clearTimeout(t); t = setTimeout(() => el.hidden = true, 5000);
+}; })();
+const failed = new Set();
+
+map.on('load', () => {
+  for (const [k, b] of Object.entries(BASES)) {
+    map.addSource('base-' + k, {type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.max, attribution: b.attr});
+    map.addLayer({id: 'base-' + k, type: 'raster', source: 'base-' + k, layout: {visibility: k === base ? 'visible' : 'none'}});
+  }
+  const dem = {type: 'raster-dem', tiles: [TERR], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Relieve: Terrain Tiles (Mapzen/AWS) · Aludes: EAWS'};
+  map.addSource('dem', dem);
+  map.addSource('dem-hs', dem);
+  map.addLayer({id: 'hs', type: 'hillshade', source: 'dem-hs', paint: {'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#1d2a33'}});
+  const op = +$('#op').value;
+  for (const [id, m] of [['slope', 's'], ['aspect', 'a'], ['crit', 'c']]) {
+    map.addSource(id, {type: 'raster', tiles: [`slope://${m}/{z}/{x}/{y}?v=${critV}`], tileSize: 256, minzoom: 9, maxzoom: 14});
+    map.addLayer({id, type: 'raster', source: id, layout: {visibility: id === 'slope' ? 'visible' : 'none'}, paint: {'raster-opacity': op}});
+  }
+  map.addSource('trk', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+  map.addLayer({id: 'trk-case', type: 'line', source: 'trk', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#ffffff', 'line-width': 7}});
+  map.addLayer({id: 'trk', type: 'line', source: 'trk', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': 4}});
+  legend();
+});
+
+map.on('error', e => {
+  const id = e.sourceId || '';
+  if (id.startsWith('base-') && !failed.has(id)) {
+    failed.add(id);
+    toast(`No se ha podido cargar «${BASES[id.slice(5)].name}». Prueba otro mapa base.`);
+  }
+});
+
+function setZone(z, fly) {
+  zone = z;
+  zoneSel.value = String(ALLZ.indexOf(z));
+  if (fly) map.flyTo({center: z.c, zoom: z.z, essential: true});
+  return loadBpa();
+}
+zoneSel.addEventListener('change', () => setZone(ALLZ[+zoneSel.value], true));
+baseSel.addEventListener('change', () => {
+  base = baseSel.value;
+  for (const k of Object.keys(BASES)) map.setLayoutProperty('base-' + k, 'visibility', k === base ? 'visible' : 'none');
+});
+$('#mode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mode = b.dataset.m;
+  for (const x of $('#mode').children) x.classList.toggle('on', x === b);
+  for (const [id, m] of [['slope', 's'], ['aspect', 'a'], ['crit', 'c']]) map.setLayoutProperty(id, 'visibility', mode === m ? 'visible' : 'none');
+  legend();
+});
+$('#op').addEventListener('input', e => { for (const l of ['slope', 'aspect', 'crit']) map.setPaintProperty(l, 'raster-opacity', +e.target.value); });
+let is3d = false;
+$('#view').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  is3d = b.dataset.v === '3';
+  for (const x of $('#view').children) x.classList.toggle('on', x === b);
+  if (is3d) { map.setTerrain({source: 'dem', exaggeration: +$('#ex').value}); map.easeTo({pitch: 60, duration: 800}); }
+  else { map.setTerrain(null); map.easeTo({pitch: 0, bearing: 0, duration: 800}); }
+});
+$('#ex').addEventListener('input', e => { if (is3d) map.setTerrain({source: 'dem', exaggeration: +e.target.value}); });
+$('#day').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  dayOff = +b.dataset.d;
+  for (const x of $('#day').children) x.classList.toggle('on', x === b);
+  loadBpa();
+});
+
+function legend() {
+  const L = $('#legend');
+  if (mode === 's') L.innerHTML = SC.slice().reverse().map(k => `<span><i style="background:${rgb(k.c)}"></i>${k.l}</span>`).join('') + '<span style="color:var(--mute)">sin color: &lt;25°</span>';
+  else if (mode === 'a') L.innerHTML = DIRS.map((d, i) => `<span><i style="background:${rgb(AC[i])}"></i>${d}</span>`).join('') + '<span style="color:var(--mute)">solo laderas ≥25°</span>';
+  else if (mode === 'c') L.innerHTML = CRIT.length
+    ? '<span><i style="background:rgb(255,106,61)"></i>30–35° en orientación y altitud del problema</span><span><i style="background:rgb(196,0,43)"></i>≥35°</span>'
+    : '<span style="color:var(--warn)">Sin problemas de aludes leídos para esta zona y día (no hay boletín, no se ha podido leer, o el boletín no da orientaciones). La capa queda vacía: no significa que sea seguro.</span>';
+  else L.innerHTML = '';
+}
+
+// Toque en el mapa: datos del punto
+const popup = new maplibregl.Popup({closeOnClick: true, maxWidth: '250px'});
+map.on('click', async e => {
+  const {lng, lat} = e.lngLat;
+  popup.setLngLat(e.lngLat).setHTML('Calculando…').addTo(map);
+  const t = await terrainAt(lng, lat);
+  if (!t) { popup.setHTML('Sin datos de elevación aquí.'); return; }
+  const k = cls(t.slope), hit = t.slope >= 30 ? critMatch(sector(t.aspect), t.ele) : [];
+  popup.setHTML(`<b>${Math.round(t.ele)} m</b><br>Pendiente: <b style="color:${k ? rgb(k.c) : 'inherit'}">${t.slope.toFixed(0)}°</b><br>Orientación: <b>${DIRS[sector(t.aspect)]}</b> (${Math.round(t.aspect)}°)` +
+    (hit.length ? `<br><span style="color:#ff8a7a">Coincide con: ${[...new Set(hit.map(p => PROB[p.type]))].join(', ')}</span>` : '') +
+    `<br><small style="color:var(--mute)">${lat.toFixed(5)}, ${lng.toFixed(5)}</small>`);
+});
+
+// ---------- panel ----------
+$('#grip').addEventListener('click', () => {
+  const s = $('#sheet'); s.classList.toggle('min');
+  $('#grip').setAttribute('aria-expanded', String(!s.classList.contains('min')));
+});
+const TABS = [['#t-capas', '#p-capas'], ['#t-bpa', '#p-bpa'], ['#t-gpx', '#p-gpx']];
+const showTab = t => {
+  for (const [t2, p2] of TABS) { $(t2).setAttribute('aria-selected', String(t2 === t)); $(p2).hidden = t2 !== t; }
+  $('#sheet').classList.remove('min');
+};
+for (const [t] of TABS) $(t).addEventListener('click', () => showTab(t));
+$('#lvlchip').addEventListener('click', () => showTab('#t-bpa'));
+
+// ---------- GPX ----------
+const hav = (a, b) => { const R = 6371000, p1 = a.lat / DEG, p2 = b.lat / DEG, dp = p2 - p1, dl = (b.lng - a.lng) / DEG;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const kid = (el, tag) => { for (const c of el.children) if (c.localName === tag) return c; return null; };
+
+function parseGpx(txt) {
+  const doc = new DOMParser().parseFromString(txt, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) return {name: '', pts: [], wpts: []};
+  const trk = doc.getElementsByTagName('trk')[0] || doc.getElementsByTagName('rte')[0];
+  const meta = doc.getElementsByTagName('metadata')[0];
+  const nm = (trk && kid(trk, 'name')) || (meta && kid(meta, 'name'));
+  let pts = [...doc.getElementsByTagName('trkpt')];
+  if (!pts.length) pts = [...doc.getElementsByTagName('rtept')];
+  const pt = p => { const el = kid(p, 'ele'); return {lat: +p.getAttribute('lat'), lng: +p.getAttribute('lon'), ele: el ? parseFloat(el.textContent) : null}; };
+  const ok = p => isFinite(p.lat) && isFinite(p.lng);
+  const wpts = [...doc.getElementsByTagName('wpt')].map(w => { const n = kid(w, 'name'); return {...pt(w), name: n ? n.textContent.trim() : ''}; }).filter(ok);
+  return {name: nm ? nm.textContent.trim() : '', pts: pts.map(pt).filter(ok), wpts};
+}
+function resample(pts, step = 25) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1], pts[i]));
+  const total = cum[cum.length - 1], out = [];
+  let j = 0;
+  for (let d = 0; d <= total; d += step) {
+    while (j < pts.length - 2 && cum[j + 1] < d) j++;
+    const seg = cum[j + 1] - cum[j] || 1, f = Math.min(1, Math.max(0, (d - cum[j]) / seg)), a = pts[j], b = pts[j + 1] || a;
+    out.push({d, lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f,
+      ele: a.ele != null && b.ele != null && isFinite(a.ele) && isFinite(b.ele) ? a.ele + (b.ele - a.ele) * f : null});
+  }
+  return {samples: out, total};
+}
+function climb(eles) {
+  let up = 0, down = 0, ref = eles[0];
+  for (const e of eles) { if (e - ref >= 5) { up += e - ref; ref = e; } else if (ref - e >= 5) { down += ref - e; ref = e; } }
+  return [up, down];
+}
+function nearestZone(lng, lat) {
+  let best = null, bd = Infinity;
+  for (const z of ALLZ) { const d = hav({lng, lat}, {lng: z.c[0], lat: z.c[1]}); if (d < bd) { bd = d; best = z; } }
+  return bd <= 20000 ? best : null;
+}
+
+let track = null, pin = null, wmarks = [];
+
+$('#gpxfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  analyze(await f.text(), f.name);
+  e.target.value = '';
+});
+
+async function analyze(txt, fname) {
+  const out = $('#gpxout');
+  const g = parseGpx(txt);
+  if (g.pts.length < 2) { out.innerHTML = '<p class="note">No encuentro puntos de track en este archivo. ¿Es un GPX?</p>'; return; }
+  const {samples, total} = resample(g.pts);
+  const hasEle = samples.every(s => s.ele != null);
+  out.innerHTML = '<p class="note">Analizando terreno… <span id="prog">0%</span></p>';
+  const b = new maplibregl.LngLatBounds();
+  for (const p of g.pts) b.extend([p.lng, p.lat]);
+  map.fitBounds(b, {padding: {top: 90, bottom: Math.round(innerHeight * 0.45), left: 30, right: 60}, duration: 900});
+  for (const m of wmarks) m.remove();
+  wmarks = g.wpts.map(w => { const el = document.createElement('div'); el.className = 'wpt';
+    return new maplibregl.Marker({element: el}).setLngLat([w.lng, w.lat]).setPopup(new maplibregl.Popup({offset: 8}).setText(w.name || 'Waypoint')).addTo(map); });
+
+  // Zona y boletín
+  const ctr = b.getCenter(), nz = nearestZone(ctr.lng, ctr.lat);
+  if (nz) await setZone(nz, false);
+
+  for (let i = 0; i < samples.length; i += 20) {
+    const part = samples.slice(i, i + 20);
+    await Promise.all(part.map(async s => {
+      const [t, n] = await Promise.all([terrainAt(s.lng, s.lat), nearMax(s.lng, s.lat)]);
+      s.t = t; s.n = n;
+      if (s.ele == null && t) s.ele = t.ele;
+    }));
+    const pr = document.getElementById('prog'); if (pr) pr.textContent = Math.round(Math.min(100, (i + 20) / samples.length * 100)) + '%';
+  }
+  const ok = samples.filter(s => s.t && s.ele != null);
+  if (ok.length < 2) { out.innerHTML = '<p class="note">No he podido obtener datos de elevación para este track (¿sin conexión?).</p>'; return; }
+  track = ok;
+
+  const feats = [];
+  for (let i = 1; i < ok.length; i++) {
+    const k = cls(ok[i].t.slope);
+    feats.push({type: 'Feature', properties: {c: k ? rgb(k.c) : '#1e88e5'}, geometry: {type: 'LineString', coordinates: [[ok[i - 1].lng, ok[i - 1].lat], [ok[i].lng, ok[i].lat]]}});
+  }
+  map.getSource('trk').setData({type: 'FeatureCollection', features: feats});
+
+  const eles = ok.map(s => s.ele), [up, down] = climb(eles);
+  const maxS = Math.max(...ok.map(s => s.t.slope));
+  const step = total / Math.max(1, samples.length - 1);
+  const dist = SC.slice().reverse().map(k => ({k, m: 0}));
+  let flat = 0;
+  for (const s of ok) { const k = cls(s.t.slope); if (!k) flat += step; else dist.find(x => x.k === k).m += step; }
+  const sum = flat + dist.reduce((a, x) => a + x.m, 0) || 1;
+
+  const crit = [];
+  let cur = null;
+  for (const s of ok) {
+    if (s.n && s.n.slope >= 30) {
+      if (cur && s.d - cur.d1 <= 75) { cur.d1 = s.d; cur.pts.push(s); }
+      else { cur = {d0: s.d, d1: s.d, pts: [s]}; crit.push(cur); }
+    }
+  }
+  let nHit = 0;
+  const critHtml = crit.map((c, i) => {
+    const top = c.pts.reduce((a, s) => s.n.slope > a.n.slope ? s : a);
+    const hits = new Set();
+    for (const s of c.pts) for (const p of critMatch(sector(s.n.aspect), s.n.ele)) hits.add(PROB[p.type]);
+    if (hits.size) nHit++;
+    const k = cls(top.n.slope), lo = Math.min(...c.pts.map(s => s.ele)), hi = Math.max(...c.pts.map(s => s.ele));
+    return `<li data-i="${i}" style="border-color:${rgb(k.c)}"><b>Km ${(c.d0 / 1000).toFixed(1)}–${(c.d1 / 1000).toFixed(1)}</b> · hasta <b>${top.n.slope.toFixed(0)}°</b> · ladera ${DIRS[sector(top.n.aspect)]}<br><small>${Math.round(lo)}–${Math.round(hi)} m · ${Math.round(c.d1 - c.d0 + 25)} m de recorrido</small>` +
+      (hits.size ? `<br><span class="hit">Coincide con el boletín: ${[...hits].join(', ')}</span>` : '') + '</li>';
+  }).join('');
+
+  let bpaLine;
+  if (!nz) bpaLine = '<div class="box none"><b>No sé qué boletín corresponde a esta ruta.</b><p class="note">Está lejos de las zonas que conoce la app. Puede que no tenga BPA: compruébalo tú antes de salir.</p></div>';
+  else {
+    const kinds = nz.b.map(k => BPA[k].t);
+    if (kinds.every(t => t === 'none')) bpaLine = `<div class="box none"><b>Zona ${esc(nz.n)}: SIN boletín oficial de aludes.</b><p class="note">La comparación con el boletín no es posible. Valora tú la nieve y el terreno.</p></div>`;
+    else if (!CRIT.length) bpaLine = `<div class="box none"><b>Zona ${esc(nz.n)}: no tengo problemas de aludes leídos para ${dayOff ? 'mañana' : 'hoy'}.</b><p class="note">Mira la pestaña «Aludes» para saber por qué (PDF, no publicado o sin conexión).</p></div>`;
+    else bpaLine = `<p class="note">Comparado con el boletín de <b>${esc(nz.n)}</b> para ${dayOff ? 'mañana' : 'hoy'}: <b>${nHit}</b> de ${crit.length} tramos coinciden en orientación y altitud con algún problema.</p>`;
+  }
+
+  out.innerHTML = `
+    <h2>${esc(g.name || fname)}</h2>
+    ${bpaLine}
+    <div class="stats">
+      <div><b>${(total / 1000).toFixed(1)} km</b><small>Distancia</small></div>
+      <div><b>+${Math.round(up)} m</b><small>Desnivel subida</small></div>
+      <div><b>−${Math.round(down)} m</b><small>Desnivel bajada</small></div>
+      <div><b>${Math.round(Math.max(...eles))} m</b><small>Altitud máx.</small></div>
+      <div><b>${Math.round(Math.min(...eles))} m</b><small>Altitud mín.</small></div>
+      <div><b>${maxS.toFixed(0)}°</b><small>Pendiente máx. en traza</small></div>
+    </div>
+    <p class="note">${hasEle ? 'Altitudes del propio GPX.' : 'El GPX no trae altitudes: uso el modelo de elevación.'} Desnivel con filtro de 5 m.${g.wpts.length ? ` ${g.wpts.length} waypoints marcados en amarillo en el mapa.` : ''}</p>
+    <h2>Perfil (coloreado por pendiente bajo tus esquís)</h2>
+    <svg id="prof" role="img" aria-label="Perfil de altitud"></svg>
+    <div id="profinfo">Desliza el dedo por el perfil para verlo en el mapa.</div>
+    <h2>Pendiente bajo la traza</h2>
+    <div class="bars">${[{k: {l: '<25°', c: [30, 136, 229]}, m: flat}, ...dist].map(x => `<div><span>${x.k.l}</span><span class="t"><span class="b" style="width:${(x.m / sum * 100).toFixed(1)}%;background:${rgb(x.k.c)}"></span></span><span>${Math.round(x.m / sum * 100)}%</span></div>`).join('')}</div>
+    <h2>Tramos con laderas ≥30° a menos de 40 m (${crit.length})</h2>
+    ${crit.length ? `<ul class="crit">${critHtml}</ul>` : '<p class="note">No detecto laderas de 30° o más junto a la traza (con la resolución del modelo, ~30 m).</p>'}
+    <p class="note">Un tramo marcado no significa que sea peligroso, y uno sin marcar no significa que sea seguro: las zonas de salida de aludes pueden estar más arriba, a más de 40 m de la traza. Revisa siempre el mapa en modo «Crítico BPA».</p>`;
+
+  for (const li of out.querySelectorAll('.crit li')) li.addEventListener('click', () => {
+    const c = crit[+li.dataset.i], bb = new maplibregl.LngLatBounds();
+    for (const s of c.pts) bb.extend([s.lng, s.lat]);
+    map.fitBounds(bb, {padding: {top: 120, bottom: Math.round(innerHeight * 0.5), left: 60, right: 80}, maxZoom: 16, duration: 800});
+  });
+  drawProfile();
+}
+
+function drawProfile() {
+  const svg = document.getElementById('prof');
+  if (!svg || !track) return;
+  const W = svg.clientWidth || 320, H = 160, L = 40, R = 8, T = 10, B = 22;
+  const d0 = track[0].d, d1 = track[track.length - 1].d || 1;
+  const e = track.map(s => s.ele), lo = Math.min(...e), hi = Math.max(...e), span = Math.max(50, hi - lo);
+  const X = d => L + (d - d0) / (d1 - d0 || 1) * (W - L - R), Y = v => T + (1 - (v - lo) / span) * (H - T - B);
+  let area = `M${X(d0)},${H - B}`, lines = '';
+  track.forEach((s, i) => {
+    area += `L${X(s.d).toFixed(1)},${Y(s.ele).toFixed(1)}`;
+    if (i) { const k = cls(s.t.slope), p = track[i - 1];
+      lines += `<line x1="${X(p.d).toFixed(1)}" y1="${Y(p.ele).toFixed(1)}" x2="${X(s.d).toFixed(1)}" y2="${Y(s.ele).toFixed(1)}" stroke="${k ? rgb(k.c) : '#5fa8e8'}" stroke-width="3" stroke-linecap="round"/>`; }
+  });
+  area += `L${X(d1)},${H - B}Z`;
+  const km = (d1 - d0) / 1000, tick = km > 12 ? 4 : km > 6 ? 2 : 1;
+  let ax = '';
+  for (let k = 0; k <= km; k += tick) ax += `<text x="${X(k * 1000)}" y="${H - 6}" fill="#9db0bd" font-size="11" text-anchor="middle">${k} km</text>`;
+  ax += `<text x="4" y="${Y(hi) + 4}" fill="#9db0bd" font-size="11">${Math.round(hi)}</text><text x="4" y="${Y(lo)}" fill="#9db0bd" font-size="11">${Math.round(lo)}</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<path d="${area}" fill="rgba(95,168,232,.15)"/>${lines}${ax}<line id="cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#fff" stroke-width="1" opacity="0"/>`;
+}
+new ResizeObserver(() => drawProfile()).observe(document.body);
+
+document.addEventListener('pointermove', profPick);
+document.addEventListener('pointerdown', profPick);
+function profPick(ev) {
+  const svg = document.getElementById('prof');
+  if (!svg || !track || !ev.target.closest || ev.target.closest('#prof') !== svg) return;
+  const r = svg.getBoundingClientRect(), L = 40, R = 8;
+  const f = Math.min(1, Math.max(0, (ev.clientX - r.left - L) / (r.width - L - R)));
+  const s = track[Math.round(f * (track.length - 1))];
+  const cur = svg.querySelector('#cur');
+  const x = L + f * (r.width - L - R);
+  cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', '0.8');
+  if (!pin) { const el = document.createElement('div'); el.className = 'pin'; pin = new maplibregl.Marker({element: el}); }
+  pin.setLngLat([s.lng, s.lat]).addTo(map);
+  $('#profinfo').textContent = `Km ${(s.d / 1000).toFixed(2)} · ${Math.round(s.ele)} m · pendiente ${s.t.slope.toFixed(0)}° ${DIRS[sector(s.t.aspect)]}` + (s.n ? ` · máx. alrededor ${s.n.slope.toFixed(0)}°` : '');
+}
+
+loadBpa();
+// Para pruebas
+window.__app = {parseGpx, resample, climb, nearestZone, ZONES, BPA};
+}
+</script>
+</body>
+</html>
